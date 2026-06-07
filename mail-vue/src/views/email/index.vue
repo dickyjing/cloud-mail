@@ -31,9 +31,9 @@ import {emailList, emailDelete, emailLatest, emailRead} from "@/request/email.js
 import {starAdd, starCancel} from "@/request/star.js";
 import {defineOptions, h, onMounted, reactive, ref, watch} from "vue";
 import {sleep} from "@/utils/time-utils.js";
-import router from "@/router/index.js";
 import {Icon} from "@iconify/vue";
 import { useRoute } from 'vue-router'
+import {useJumpContent, useStarCallbacks, useTimeSort} from "@/composables/useEmailActions.js";
 
 defineOptions({
   name: 'email'
@@ -44,9 +44,9 @@ const emailStore = useEmailStore();
 const accountStore = useAccountStore();
 const settingStore = useSettingStore();
 const scroll = ref({})
-const params = reactive({
-  timeSort: 0,
-})
+const { params, changeTimeSort } = useTimeSort(scroll);
+const jumpContent = useJumpContent({ delType: 'logic', showUnread: true, showStar: true, showReply: true });
+const { addStar, cancelStar } = useStarCallbacks();
 
 onMounted(() => {
   emailStore.emailScroll = scroll;
@@ -57,20 +57,6 @@ onMounted(() => {
 watch(() => accountStore.currentAccountId, () => {
   scroll.value.refreshList();
 })
-
-function changeTimeSort() {
-  params.timeSort = params.timeSort ? 0 : 1
-  scroll.value.refreshList();
-}
-
-function jumpContent(email) {
-  emailStore.contentData.email = email
-  emailStore.contentData.delType = 'logic'
-  emailStore.contentData.showUnread = true
-  emailStore.contentData.showStar = true
-  emailStore.contentData.showReply = true
-  router.push('/message')
-}
 
 const existIds = new Set();
 
@@ -128,14 +114,6 @@ async function latest() {
       }
     }
   }
-}
-
-function addStar(email) {
-  emailStore.starScroll?.addItem(email)
-}
-
-function cancelStar(email) {
-  emailStore.starScroll?.deleteEmail([email.emailId])
 }
 
 function getEmailList(emailId, size) {

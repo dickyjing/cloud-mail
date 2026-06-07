@@ -7,7 +7,6 @@ import { v4 as uuidv4 } from 'uuid';
 import KvConst from '../const/kv-const';
 import constant from '../const/constant';
 import userContext from '../security/user-context';
-import verifyUtils from '../utils/verify-utils';
 import accountService from './account-service';
 import settingService from './setting-service';
 import saltHashUtils from '../utils/crypto-utils';
@@ -19,6 +18,7 @@ import dayjs from 'dayjs';
 import { toUtc } from '../utils/date-uitil';
 import { t } from '../i18n/i18n.js';
 import verifyRecordService from './verify-record-service';
+import emailValidationUtils from '../utils/email-validation-utils';
 
 const loginService = {
 
@@ -37,21 +37,9 @@ const loginService = {
 			throw new BizError(t('regDisabled'));
 		}
 
-		if (!verifyUtils.isEmail(email)) {
-			throw new BizError(t('notEmail'));
-		}
-
-		if (emailUtils.getName(email).length < minEmailPrefix) {
-			throw new BizError(t('minEmailPrefix', { msg: minEmailPrefix } ));
-		}
-
-		if (emailPrefixFilter.some(content => emailUtils.getName(email).includes(content)))  {
-			throw new BizError(t('banEmailPrefix'));
-		}
-
-		if (emailUtils.getName(email).length > 64) {
-			throw new BizError(t('emailLengthLimit'));
-		}
+		emailValidationUtils.validateEmailFormat(email);
+		emailValidationUtils.validateEmailPrefix(email, minEmailPrefix, emailPrefixFilter);
+		emailValidationUtils.validateEmailLength(email);
 
 		if (password.length > 30) {
 			throw new BizError(t('pwdLengthLimit'));
@@ -61,9 +49,7 @@ const loginService = {
 			throw new BizError(t('pwdMinLength'));
 		}
 
-		if (!c.env.domain.includes(emailUtils.getDomain(email))) {
-			throw new BizError(t('notEmailDomain'));
-		}
+		emailValidationUtils.validateEmailDomain(c, email);
 
 		let type = null;
 		let regKeyId = 0
@@ -81,14 +67,7 @@ const loginService = {
 		}
 
 		const accountRow = await accountService.selectByEmailIncludeDel(c, email);
-
-		if (accountRow && accountRow.isDel === isDel.DELETE) {
-			throw new BizError(t('isDelUser'));
-		}
-
-		if (accountRow) {
-			throw new BizError(t('isRegAccount'));
-		}
+		emailValidationUtils.checkAccountNotRegistered(accountRow);
 
 		let defType = null
 
@@ -151,6 +130,26 @@ const loginService = {
 
 	},
 
+	validateRegKey(regKeyRow, strict) {
+		const today = toUtc().tz('Asia/Shanghai').startOf('day');
+		const expireTime = toUtc(regKeyRow.expireTime).tz('Asia/Shanghai').startOf('day');
+
+		if (strict) {
+			if (regKeyRow.count <= 0) {
+				throw new BizError(t('noRegKeyCount'));
+			}
+			if (expireTime.isBefore(today)) {
+				throw new BizError(t('regKeyExpire'));
+			}
+		} else {
+			if (regKeyRow.count <= 0 || expireTime.isBefore(today)) {
+				return null;
+			}
+		}
+
+		return { type: regKeyRow.roleId, regKeyId: regKeyRow.regKeyId };
+	},
+
 	async handleOpenRegKey(c, regKey, code) {
 
 		if (!code) {
@@ -163,40 +162,22 @@ const loginService = {
 			throw new BizError(t('notExistRegKey'));
 		}
 
-		if (regKeyRow.count <= 0) {
-			throw new BizError(t('noRegKeyCount'));
-		}
-
-		const today = toUtc().tz('Asia/Shanghai').startOf('day')
-		const expireTime = toUtc(regKeyRow.expireTime).tz('Asia/Shanghai').startOf('day');
-
-		if (expireTime.isBefore(today)) {
-			throw new BizError(t('regKeyExpire'));
-		}
-
-		return { type: regKeyRow.roleId, regKeyId: regKeyRow.regKeyId };
+		return this.validateRegKey(regKeyRow, true);
 	},
 
 	async handleOpenOptional(c, regKey, code) {
 
 		if (!code) {
-			return null
+			return null;
 		}
 
 		const regKeyRow = await regKeyService.selectByCode(c, code);
 
 		if (!regKeyRow) {
-			return null
+			return null;
 		}
 
-		const today = toUtc().tz('Asia/Shanghai').startOf('day')
-		const expireTime = toUtc(regKeyRow.expireTime).tz('Asia/Shanghai').startOf('day');
-
-		if (regKeyRow.count <= 0 || expireTime.isBefore(today)) {
-			return null
-		}
-
-		return { type: regKeyRow.roleId, regKeyId: regKeyRow.regKeyId };
+		return this.validateRegKey(regKeyRow, false);
 	},
 
 	async login(c, params, noVerifyPwd = false) {

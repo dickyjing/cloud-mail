@@ -99,12 +99,12 @@ import {
   allEmailLatest
 } from "@/request/all-email.js";
 import {Icon} from "@iconify/vue";
-import router from "@/router/index.js";
 import {useI18n} from 'vue-i18n';
 import {toUtc} from "@/utils/day.js";
 import {sleep} from "@/utils/time-utils.js";
 import {useSettingStore} from "@/store/setting.js";
 import { useRoute } from 'vue-router'
+import {useJumpContent} from "@/composables/useEmailActions.js";
 
 defineOptions({
   name: 'all-email'
@@ -113,6 +113,7 @@ defineOptions({
 const route = useRoute()
 const {t} = useI18n();
 const emailStore = useEmailStore();
+const jumpContent = useJumpContent({ delType: 'physics', showStar: false, showReply: false, routeName: { name: 'content' } });
 const settingStore = useSettingStore();
 const clearTime = ref('')
 const sysEmailScroll = ref({})
@@ -278,15 +279,6 @@ function changeTimeSort() {
 function typeSelectChange() {
   search()
 }
-
-function jumpContent(email) {
-  emailStore.contentData.email = email
-  emailStore.contentData.delType = 'physics'
-  emailStore.contentData.showStar = false
-  emailStore.contentData.showReply = false
-  router.push({name: 'content'})
-}
-
 
 function getEmailList(emailId, size) {
   return allEmailList({emailId, size, ...params})

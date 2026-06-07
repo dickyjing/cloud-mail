@@ -18,7 +18,7 @@ import {emailDelete} from "@/request/email.js";
 import {starAdd, starCancel, starList} from "@/request/star.js";
 import {useEmailStore} from "@/store/email.js";
 import {defineOptions, onMounted, ref} from "vue";
-import router from "@/router/index.js";
+import {useJumpContent} from "@/composables/useEmailActions.js";
 
 defineOptions({
   name: 'star'
@@ -26,14 +26,7 @@ defineOptions({
 
 const scroll = ref({})
 const emailStore = useEmailStore();
-
-function jumpContent(email) {
-  emailStore.contentData.email = email
-  emailStore.contentData.delType = 'logic'
-  emailStore.contentData.showStar = true
-  emailStore.contentData.showReply = true
-  router.push('/message')
-}
+const jumpContent = useJumpContent({ delType: 'logic', showStar: true, showReply: true });
 
 function cancelStar(email) {
   emailStore.cancelStarEmailId = email.emailId
