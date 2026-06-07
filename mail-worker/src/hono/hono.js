@@ -4,7 +4,19 @@ const app = new Hono();
 import result from '../model/result';
 import { cors } from 'hono/cors';
 
-app.use('*', cors());
+app.use('*', cors({
+	origin: (origin, c) => {
+		if (!origin) return null;
+		const allowedOrigins = c.env.cors_origins;
+		if (allowedOrigins && allowedOrigins.length > 0) {
+			return allowedOrigins.includes(origin) ? origin : null;
+		}
+		return origin;
+	},
+	allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+	allowHeaders: ['Content-Type', 'Authorization'],
+	maxAge: 86400,
+}));
 
 app.onError((err, c) => {
 	if (err.name === 'BizError') {
