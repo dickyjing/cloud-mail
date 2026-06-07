@@ -25,3 +25,7 @@ mail-vue/node_modules
 mail-vue/dist
 .wrangler
 .venv
+
+# Local wrangler config overrides (may contain secrets)
+wrangler-local.toml
+*.secrets.toml

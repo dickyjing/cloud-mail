@@ -17,7 +17,6 @@ const exclude = [
 	'/init',
 	'/public/genToken',
 	'/telegram',
-	'/test',
 	'/oauth'
 ];
 
@@ -90,6 +89,10 @@ const premKey = {
 };
 
 app.use('*', async (c, next) => {
+
+	if (!c.env.jwt_secret) {
+		throw new BizError('Server misconfigured: jwt_secret is not set', 500);
+	}
 
 	const path = c.req.path;
 

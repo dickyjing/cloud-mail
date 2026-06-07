@@ -207,6 +207,14 @@ const loginService = {
 			throw new BizError(t('emailAndPwdEmpty'));
 		}
 
+		if (email && email.length > 255) {
+			throw new BizError(t('notEmail'));
+		}
+
+		if (password && password.length > 128) {
+			throw new BizError(t('pwdLengthLimit'));
+		}
+
 		const userRow = await userService.selectByEmailIncludeDel(c, email);
 
 		if (!userRow) {
