@@ -4,6 +4,7 @@ import orm from '../entity/orm';
 import user from '../entity/user';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { emailConst, isDel, roleConst, userConst } from '../const/entity-const';
+import paginationUtils from '../utils/pagination-utils';
 import kvConst from '../const/kv-const';
 import KvConst from '../const/kv-const';
 import cryptoUtils from '../utils/crypto-utils';
@@ -111,15 +112,10 @@ const userService = {
 
 		let { num, size, email, timeSort, status } = params;
 
-		size = Number(size);
-		num = Number(num);
-		timeSort = Number(timeSort);
-		params.isDel = Number(params.isDel);
-		if (size > 50) {
-			size = 50;
-		}
-
-		num = (num - 1) * size;
+		size = paginationUtils.clampSize(size, 50);
+		timeSort = paginationUtils.parseIntParam(timeSort);
+		params.isDel = paginationUtils.parseIntParam(params.isDel);
+		num = paginationUtils.pageOffset(num, size);
 
 		const conditions = [];
 
@@ -149,11 +145,7 @@ const userService = {
 			.where(and(...conditions));
 
 
-		if (timeSort) {
-			query.orderBy(asc(user.userId));
-		} else {
-			query.orderBy(desc(user.userId));
-		}
+		paginationUtils.applyTimeSort(query, user.userId, timeSort);
 
 		const list = await query.limit(size).offset(num);
 

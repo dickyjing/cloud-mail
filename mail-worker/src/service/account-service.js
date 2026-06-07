@@ -7,10 +7,12 @@ import orm from '../entity/orm';
 import account from '../entity/account';
 import { and, asc, eq, gt, inArray, count, sql, ne, or, lt, desc } from 'drizzle-orm';
 import {accountConst, isDel, settingConst} from '../const/entity-const';
+import paginationUtils from '../utils/pagination-utils';
 import settingService from './setting-service';
 import turnstileService from './turnstile-service';
 import roleService from './role-service';
 import { t } from '../i18n/i18n';
+import emailValidationUtils from '../utils/email-validation-utils';
 import verifyRecordService from './verify-record-service';
 
 const accountService = {
@@ -31,21 +33,9 @@ const accountService = {
 			throw new BizError(t('emptyEmail'));
 		}
 
-		if (!verifyUtils.isEmail(email)) {
-			throw new BizError(t('notEmail'));
-		}
-
-		if (!c.env.domain.includes(emailUtils.getDomain(email))) {
-			throw new BizError(t('notExistDomain'));
-		}
-
-		if (emailUtils.getName(email).length < minEmailPrefix) {
-			throw new BizError(t('minEmailPrefix', { msg: minEmailPrefix } ));
-		}
-
-		if (emailPrefixFilter.some(content => emailUtils.getName(email).includes(content))) {
-			throw new BizError(t('banEmailPrefix'));
-		}
+		emailValidationUtils.validateEmailFormat(email);
+		emailValidationUtils.validateEmailDomain(c, email);
+		emailValidationUtils.validateEmailPrefix(email, minEmailPrefix, emailPrefixFilter);
 
 		let accountRow = await this.selectByEmailIncludeDel(c, email);
 
@@ -107,21 +97,9 @@ const accountService = {
 
 		let { accountId, size, lastSort } = params;
 
-		accountId = Number(accountId);
-		size = Number(size);
-		lastSort = Number(lastSort);
-
-		if (size > 30) {
-			size = 30;
-		}
-
-		if (!accountId) {
-			accountId = 0;
-		}
-
-		if(Number.isNaN(lastSort)) {
-			lastSort = 9999999999;
-		}
+		accountId = paginationUtils.parseIntParam(accountId, 0);
+		size = paginationUtils.clampSize(size, 30);
+		lastSort = paginationUtils.parseIntParam(lastSort, 9999999999);
 
 		return orm(c).select().from(account).where(
 			and(
@@ -221,16 +199,9 @@ const accountService = {
 
 		let { userId, num, size } = params
 
-		userId = Number(userId)
-
-		num = Number(num)
-		size = Number(size)
-
-		if (size > 30) {
-			size = 30;
-		}
-
-		num = (num - 1) * size;
+		userId = paginationUtils.parseIntParam(userId);
+		size = paginationUtils.clampSize(size, 30);
+		num = paginationUtils.pageOffset(num, size);
 
 		const userRow = await userService.selectByIdIncludeDel(c, userId);
 

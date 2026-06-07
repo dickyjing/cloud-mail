@@ -2,6 +2,7 @@ import orm from '../entity/orm';
 import email from '../entity/email';
 import { attConst, emailConst, isDel, settingConst } from '../const/entity-const';
 import { and, desc, eq, gt, inArray, lt, count, asc, sql, ne, or, like, lte, gte } from 'drizzle-orm';
+import paginationUtils from '../utils/pagination-utils';
 import { star } from '../entity/star';
 import settingService from './setting-service';
 import accountService from './account-service';
@@ -29,25 +30,11 @@ const emailService = {
 
 		let { emailId, type, accountId, size, timeSort, allReceive } = params;
 
-		size = Number(size);
-		emailId = Number(emailId);
-		timeSort = Number(timeSort);
-		accountId = Number(accountId);
+		size = paginationUtils.clampSize(size, 50);
+		emailId = paginationUtils.defaultCursorId(emailId, Number(timeSort));
+		timeSort = paginationUtils.parseIntParam(timeSort);
+		accountId = paginationUtils.parseIntParam(accountId);
 		allReceive = Number(allReceive);
-
-		if (size > 50) {
-			size = 50;
-		}
-
-		if (!emailId) {
-
-			if (timeSort) {
-				emailId = 0;
-			} else {
-				emailId = 9999999999;
-			}
-
-		}
 
 		if (isNaN(allReceive)) {
 			let accountRow = await accountService.selectById(c, accountId);
@@ -81,11 +68,7 @@ const emailService = {
 				)
 			);
 
-		if (timeSort) {
-			query.orderBy(asc(email.emailId));
-		} else {
-			query.orderBy(desc(email.emailId));
-		}
+		paginationUtils.applyTimeSort(query, email.emailId, timeSort);
 
 		const listQuery = query.limit(size).all();
 
@@ -773,24 +756,9 @@ const emailService = {
 
 		let { emailId, size, name, subject, accountEmail, userEmail, type, timeSort } = params;
 
-		size = Number(size);
-
-		emailId = Number(emailId);
-		timeSort = Number(timeSort);
-
-		if (size > 50) {
-			size = 50;
-		}
-
-		if (!emailId) {
-
-			if (timeSort) {
-				emailId = 0;
-			} else {
-				emailId = 9999999999;
-			}
-
-		}
+		size = paginationUtils.clampSize(size, 50);
+		timeSort = paginationUtils.parseIntParam(timeSort);
+		emailId = paginationUtils.defaultCursorId(emailId, timeSort);
 
 		const conditions = [];
 
@@ -851,11 +819,7 @@ const emailService = {
 			.leftJoin(user, eq(email.userId, user.userId))
 			.where(and(...countConditions));
 
-		if (timeSort) {
-			query.orderBy(asc(email.emailId));
-		} else {
-			query.orderBy(desc(email.emailId));
-		}
+		paginationUtils.applyTimeSort(query, email.emailId, timeSort);
 
 		const listQuery = await query.limit(size).all();
 		const totalQuery = await queryCount.get();
